@@ -1,0 +1,38 @@
+# Mantém o banco da agenda ativo no plano gratuito do Supabase.
+# O Supabase pausa projetos gratuitos depois de cerca de uma semana sem uso.
+# Duas vezes por semana esta tarefa faz uma consulta mínima (não lê dados de clientes).
+name: Manter o banco ativo
+
+on:
+  schedule:
+    - cron: '17 12 * * 1,4'   # segunda e quinta, 09:17 de Brasília
+    - cron: '23 13 1 * *'     # dia 1 de cada mês: registra atividade no repositório
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta mínima ao banco
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 -X POST \
+            "https://azcookkgydveyphvmrav.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: sb_publishable_SPCTUi_nMqIRtVISaG0AMw_GPywtpd_" \
+            -H "Content-Type: application/json" -d '{}'
+
+  # O GitHub desliga tarefas agendadas de repositórios sem nenhuma alteração por 60 dias.
+  # Uma vez por mês esta etapa registra uma alteração vazia para a tarefa continuar ligada.
+  atividade:
+    if: github.event.schedule == '23 13 1 * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registrar atividade
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "Mantém a tarefa automática ativa"
+          git push
